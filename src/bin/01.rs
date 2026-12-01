@@ -11,41 +11,30 @@ fn parse_counts(input: &str) -> HashMap<u32, u32> {
             acc
         })
 }
+fn ordered_by_counts(input: &str) -> Vec<u32> {
+    let counts = parse_counts(input);
+
+    let mut sorted: Vec<_> = counts.iter().collect();
+    sorted.sort_by(|a, b| a.1.cmp(b.1));
+
+    sorted.into_iter().map(|(&k, _v)| k).collect()
+}
 
 pub fn part_one(input: &str) -> Option<u32> {
-    let mut counts = parse_counts(input);
-
-    let result = (0..3).fold(1u32, |mut acc, _| {
-        let max_key = counts
-            .iter()
-            .max_by_key(|entry| entry.1)
-            .map(|(k, _v)| k)
-            .copied()
-            .expect("should find a max key");
-        acc *= max_key;
-        counts.remove(&max_key);
-        acc
-    });
-
-    Some(result)
+    ordered_by_counts(input)
+        .iter()
+        .rev()
+        .take(3)
+        .product::<u32>()
+        .into()
 }
 
 pub fn part_two(input: &str) -> Option<u32> {
-    let mut counts = parse_counts(input);
-
-    let result = (0..3).fold(1u32, |mut acc, _| {
-        let max_key = counts
-            .iter()
-            .min_by_key(|entry| entry.1)
-            .map(|(k, _v)| k)
-            .copied()
-            .expect("should find a max key");
-        acc *= max_key;
-        counts.remove(&max_key);
-        acc
-    });
-
-    Some(result)
+    ordered_by_counts(input)
+        .iter()
+        .take(3)
+        .product::<u32>()
+        .into()
 }
 
 #[cfg(test)]
