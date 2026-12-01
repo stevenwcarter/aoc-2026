@@ -2,14 +2,18 @@ use hashbrown::HashMap;
 
 advent_of_code::solution!(1);
 
-pub fn part_one(input: &str) -> Option<u32> {
-    let mut counts: HashMap<u32, u32> = input
+fn parse_counts(input: &str) -> HashMap<u32, u32> {
+    input
         .lines()
         .map(|l| str::parse::<u32>(l).expect("expected a number"))
         .fold(HashMap::new(), |mut acc, n| {
             *acc.entry(n).or_insert(0) += 1;
             acc
-        });
+        })
+}
+
+pub fn part_one(input: &str) -> Option<u32> {
+    let mut counts = parse_counts(input);
 
     let result = (0..3).fold(1u32, |mut acc, _| {
         let max_key = counts
@@ -27,13 +31,7 @@ pub fn part_one(input: &str) -> Option<u32> {
 }
 
 pub fn part_two(input: &str) -> Option<u32> {
-    let mut counts: HashMap<u32, u32> = input
-        .lines()
-        .map(|l| str::parse::<u32>(l).expect("expected a number"))
-        .fold(HashMap::new(), |mut acc, n| {
-            *acc.entry(n).or_insert(0) += 1;
-            acc
-        });
+    let mut counts = parse_counts(input);
 
     let result = (0..3).fold(1u32, |mut acc, _| {
         let max_key = counts
