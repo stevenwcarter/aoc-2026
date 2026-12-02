@@ -15,7 +15,7 @@ pub fn part_one(input: &str) -> Option<usize> {
             b'g' => 3,
             b'b' => 4,
             b'v' => 5,
-            _ => panic!("Invalid sequence member"),
+            _ => unsafe { std::hint::unreachable_unchecked() },
         };
 
         wraps += (position <= pos) as usize;
@@ -28,9 +28,9 @@ pub fn part_one(input: &str) -> Option<usize> {
 
 pub fn part_two(input: &str) -> Option<usize> {
     let mut hist = [0usize; 256];
-    for b in input.bytes() {
+    input.bytes().for_each(|b| {
         hist[b as usize] += 1;
-    }
+    });
 
     let mut pos = 0;
     let mut total = hist[b'r' as usize] * SEQUENCE_LEN;
