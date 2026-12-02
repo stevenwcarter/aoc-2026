@@ -1,53 +1,50 @@
 advent_of_code::solution!(2);
 
 const SEQUENCE: [char; 6] = ['r', 'o', 'y', 'g', 'b', 'v'];
-
-fn solve_distance<W: AsRef<str>>(input: W) -> Option<usize> {
-    let mut pos = 0; // start red
-    let len = SEQUENCE.len();
-
-    input
-        .as_ref()
-        .trim()
-        .chars()
-        .fold(0usize, |acc, c| {
-            let position = SEQUENCE
-                .iter()
-                .position(|&l| l == c)
-                .expect("Should be found in sequence");
-
-            let interval = if position == pos {
-                len
-            } else {
-                (position + len - pos) % len
-            };
-
-            pos = position;
-            acc + interval
-        })
-        .into()
-}
+const SEQUENCE_LEN: usize = SEQUENCE.len();
 
 pub fn part_one(input: &str) -> Option<usize> {
-    solve_distance(input)
+    let mut pos = 0; // start red
+    let mut wraps = 0usize;
+
+    input.trim().bytes().for_each(|b| {
+        let position = match b {
+            b'r' => 0,
+            b'o' => 1,
+            b'y' => 2,
+            b'g' => 3,
+            b'b' => 4,
+            b'v' => 5,
+            _ => panic!("Invalid sequence member"),
+        };
+
+        wraps += (position <= pos) as usize;
+        pos = position;
+    });
+
+    // final length is number of times it wrapped, plus the current position
+    Some(pos + SEQUENCE_LEN * wraps)
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    let mut chars: Vec<char> = input.chars().collect();
+    let mut hist = [0usize; 256];
+    for b in input.bytes() {
+        hist[b as usize] += 1;
+    }
 
-    chars.sort_by_key(|&c| {
-        if c == 'r' {
-            0
-        } else if let Some(idx) = SEQUENCE.iter().position(|&s| s == c) {
-            SEQUENCE.len() - idx
-        } else {
-            usize::MAX
+    let mut pos = 0;
+    let mut total = hist[b'r' as usize] * SEQUENCE_LEN;
+
+    // always handle characters in reverse order from the sequence for maximum travel distance
+    (1..SEQUENCE_LEN).rev().for_each(|idx| {
+        let n = hist[SEQUENCE[idx] as usize];
+        if n > 0 {
+            total += (idx + SEQUENCE_LEN - pos) % SEQUENCE_LEN + (n - 1) * SEQUENCE_LEN;
+            pos = idx;
         }
     });
 
-    let sorted: String = chars.iter().collect();
-
-    solve_distance(sorted)
+    Some(total)
 }
 
 #[cfg(test)]
