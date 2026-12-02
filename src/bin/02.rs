@@ -15,6 +15,7 @@ pub fn part_one(input: &str) -> Option<usize> {
             b'g' => 3,
             b'b' => 4,
             b'v' => 5,
+            // using unsafe/unchecked here reduced from ~337ns to 237ns
             _ => unsafe { std::hint::unreachable_unchecked() },
         };
 
@@ -26,13 +27,18 @@ pub fn part_one(input: &str) -> Option<usize> {
     Some(pos + SEQUENCE_LEN * wraps)
 }
 
+// Initially solved by sorting the input in reverse order (excepting the 'r's),
+// but this counting method is an order of magnitude faster
 pub fn part_two(input: &str) -> Option<usize> {
+    // build counts of incidencences of letters (treating them as bytes)
     let mut hist = [0usize; 256];
     input.bytes().for_each(|b| {
         hist[b as usize] += 1;
     });
 
     let mut pos = 0;
+
+    // Add the initial 'r's which should be first and do a full wrap each time
     let mut total = hist[b'r' as usize] * SEQUENCE_LEN;
 
     // always handle characters in reverse order from the sequence for maximum travel distance
