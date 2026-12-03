@@ -1,61 +1,85 @@
-use hashbrown::HashSet;
+use rayon::prelude::*;
 
 advent_of_code::solution!(3);
 
-fn count_squares(grid: &HashSet<(usize, usize)>) -> usize {
-    grid.iter().fold(0usize, |acc, &(x, y)| {
-        //find possible larger squares so we don't double count
-        acc + grid
-            .iter()
-            .filter(|&(ox, oy)| y == *oy && *ox > x)
-            .filter(|(ox, _)| {
-                let size = ox - x;
-                grid.contains(&(x, y + size)) && grid.contains(&(x + size, y + size))
-            })
-            .count()
-    })
-}
-fn count_squares_2(grid: &HashSet<(usize, usize)>) -> usize {
-    let straight_count = count_squares(grid);
-    straight_count
-        + grid.iter().fold(0usize, |acc, &(x, y)| {
-            // only address the "top right" corner, then iterate over where the other
-            // corners would have to be
-            acc + grid
-                .iter()
-                .filter(|&(ox, oy)| *oy > y && *ox > x)
-                .filter(|(ox, oy)| {
-                    let x_size = ox - x;
-                    let y_size = oy - y;
-                    let lower_left = (x + y_size, y + x_size);
-                    let lower_right = (lower_left.0 + x_size, lower_left.1 + y_size);
-                    grid.contains(&lower_left) && grid.contains(&lower_right)
-                })
-                .count()
-        })
+struct Grid {
+    width: usize,
+    height: usize,
+    cells: Vec<bool>,
+    points: Vec<(usize, usize)>,
 }
 
-fn parse_grid(input: &str) -> HashSet<(usize, usize)> {
-    let mut grid: HashSet<(usize, usize)> = HashSet::new();
-    input.lines().enumerate().for_each(|(y, l)| {
-        l.trim().bytes().enumerate().for_each(|(x, c)| {
-            if c == b'#' {
-                grid.insert((x, y));
+impl Grid {
+    pub fn parse(input: &str) -> Self {
+        let lines: Vec<&[u8]> = input.lines().map(|l| l.trim().as_bytes()).collect();
+        let height = lines.len();
+        let width = lines.iter().map(|l| l.len()).max().unwrap_or(0);
+
+        let mut cells = vec![false; width * height];
+        let mut points = Vec::new();
+        for (y, l) in lines.iter().enumerate() {
+            for (x, &c) in l.iter().enumerate() {
+                if c == b'#' {
+                    cells[y * width + x] = true;
+                    points.push((x, y));
+                }
             }
-        });
-    });
+        }
 
-    grid
+        Self {
+            width,
+            height,
+            cells,
+            points,
+        }
+    }
+
+    #[inline]
+    fn contains(&self, x: usize, y: usize) -> bool {
+        x < self.width && y < self.height && self.cells[y * self.width + x]
+    }
+    pub fn count_squares(&self) -> usize {
+        self.points
+            .iter()
+            .enumerate()
+            .fold(0usize, |acc, (i, &(x, y))| {
+                acc + self.points[i + 1..]
+                    .iter()
+                    .take_while(|&&(_, oy)| oy == y)
+                    .filter(|&&(ox, _)| {
+                        let size = ox - x;
+                        self.contains(x, y + size) && self.contains(x + size, y + size)
+                    })
+                    .count()
+            })
+    }
+    pub fn count_rotated_squares(&self) -> usize {
+        self.points
+            .par_iter()
+            .enumerate()
+            .map(|(i, &(x, y))| {
+                let last_row = y + x;
+                self.points[i + 1..]
+                    .iter()
+                    .take_while(|&&(_, oy)| oy <= last_row)
+                    .filter(|&&(ox, _)| ox > x)
+                    .filter(|&&(ox, oy)| {
+                        let dx = ox - x;
+                        let dy = oy - y;
+                        self.contains(x - dy, y + dx) && self.contains(ox - dy, oy + dx)
+                    })
+                    .count()
+            })
+            .sum::<usize>()
+    }
 }
 
 pub fn part_one(input: &str) -> Option<usize> {
-    let grid = parse_grid(input);
-    count_squares(&grid).into()
+    Grid::parse(input).count_squares().into()
 }
 
 pub fn part_two(input: &str) -> Option<usize> {
-    let grid = parse_grid(input);
-    count_squares_2(&grid).into()
+    Grid::parse(input).count_rotated_squares().into()
 }
 
 #[cfg(test)]
@@ -75,6 +99,35 @@ mod tests {
     fn test_part_one() {
         let result = part_one(&advent_of_code::template::read_file("examples", DAY));
         assert_eq!(result, Some(1));
+    }
+
+    #[test]
+    fn test_part_one_examples() {
+        // (example file part, expected squares), in the order the puzzle lists them
+        let cases = [
+            (3, 1),
+            (4, 1),
+            (5, 1),
+            (6, 1),
+            (7, 2),
+            (8, 2),
+            (9, 2),
+            (10, 2),
+            (11, 5),
+        ];
+        for (part, expected) in cases {
+            let input = advent_of_code::template::read_file_part("examples", DAY, part);
+            assert_eq!(part_one(&input), Some(expected), "03-{part}.txt:\n{input}");
+        }
+    }
+
+    #[test]
+    fn test_part_two_rotated_examples() {
+        let cases = [(3, 1), (12, 1), (13, 1), (14, 1), (15, 6), (16, 6), (6, 5)];
+        for (part, expected) in cases {
+            let input = advent_of_code::template::read_file_part("examples", DAY, part);
+            assert_eq!(part_two(&input), Some(expected), "03-{part}.txt:\n{input}");
+        }
     }
 
     #[test]
