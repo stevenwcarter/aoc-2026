@@ -1,6 +1,6 @@
 advent_of_code::solution!(%DAY_NUMBER%, 1);
 
-pub fn part_one(input: &str) -> Option<u64> {
+pub fn part_one(input: &str) -> Option<usize> {
     None
 }
 
