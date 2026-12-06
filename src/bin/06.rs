@@ -189,20 +189,15 @@ impl LightGrid {
         distances
     }
 
-    /// The light in the middle: the only one that can reach every other light
-    /// within `side - 1` wires.
+    /// The light in the middle of the untangled grid.
     pub fn center(&self) -> Option<u32> {
-        let radius = i64::try_from(self.side()).ok()? - 1;
+        let half = i64::try_from(self.side()).ok()? / 2;
+        let middle = Point::new(half, half);
 
-        self.connections
-            .keys()
-            .copied()
-            .filter(|&light| self.neighbor_count(light) == 4)
-            .find(|&light| {
-                self.distances_from(light)
-                    .values()
-                    .all(|&distance| distance <= radius)
-            })
+        self.layout()?
+            .into_iter()
+            .find(|&(_, position)| position == middle)
+            .map(|(light, _)| light)
     }
 
     /// Untangles the grid into local coordinates, in an arbitrary orientation.
