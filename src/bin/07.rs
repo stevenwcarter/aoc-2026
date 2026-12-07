@@ -38,15 +38,6 @@ impl fmt::Display for Coord {
     }
 }
 
-// A is at 10606,13707
-// B is +17,-161 from A
-// C is -91,+60 from D
-// E is at 10379,13888
-// G is +0,-0 from H
-// SHOVEL is between F and C
-// F is at 9960,13817
-// D is between E and B
-
 #[derive(Debug)]
 enum Instruction<'a> {
     Position(&'a str, Coord),
@@ -72,6 +63,7 @@ impl<'a> Instruction<'a> {
                 let (a, b) = &remainder[8..].split_once(" and ").expect("invalid between");
                 Between(ident, a, b)
             }
+            // relative
             _ => {
                 let parts: Vec<&str> = remainder.split(" ").collect();
                 let coord = Coord::parse(parts.first().expect("should have coordinate"));
@@ -81,10 +73,6 @@ impl<'a> Instruction<'a> {
             }
         }
     }
-}
-
-struct Solver<'a> {
-    pub instruction_map: HashMap<&'a str, Instruction<'a>>,
 }
 
 fn find_position(
@@ -98,7 +86,7 @@ fn find_position(
 
     let instruction = instruction_map.get(ident).expect("missing instruction");
 
-    match instruction.clone() {
+    match instruction {
         Between(_, a, b) => {
             let a = find_position(instruction_map, positions, a).expect("did not find coord");
             let b = find_position(instruction_map, positions, b).expect("did not find coord");
@@ -139,22 +127,100 @@ pub fn part_one(input: &str) -> Option<String> {
 pub fn part_two(input: &str) -> Option<String> {
     let instructions: Vec<Instruction> = input.trim_end().lines().map(Instruction::parse).collect();
 
-    let mut positions: HashMap<&str, Coord> = HashMap::new();
+    solve_for(&instructions, "X").map(|position| format!("{position}"))
+}
 
-    let instruction_map = instructions.into_iter().fold(HashMap::new(), |mut acc, i| {
-        match i {
-            Between(a, _, _) => acc.insert(a, i),
-            Relative(a, _, _) => acc.insert(a, i),
-            Position(a, _) => acc.insert(a, i),
+/// Gauss-Jordan elimination
+///
+/// - `A is at x,y`          =>  A = (x, y)
+/// - `A is dx,dy from B`    =>  A - B = (dx, dy)
+/// - `A is between B and C` => 2A - B - C = (0, 0)
+///
+/// Disclaimer: this is an AI-derived solution, I don't care to build linear algebra solvers
+fn solve_for(instructions: &[Instruction], target: &str) -> Option<Coord> {
+    const EPS: f64 = 1e-9;
+
+    let mut ids: HashMap<&str, usize> = HashMap::new();
+    for instruction in instructions {
+        let names = match *instruction {
+            Position(a, _) => [a, a, a],
+            Relative(a, b, _) => [a, b, b],
+            Between(a, b, c) => [a, b, c],
         };
+        for name in names {
+            let next = ids.len();
+            ids.entry(name).or_insert(next);
+        }
+    }
 
-        acc
-    });
+    let n = ids.len();
+    let target = *ids.get(target)?;
 
-    find_position(&instruction_map, &mut positions, "SHOVEL").expect("could not solve");
+    // columns 0..n are coefficients, n is the x right-hand side, n + 1 is y
+    let mut rows: Vec<Vec<f64>> = instructions
+        .iter()
+        .map(|instruction| {
+            let mut row = vec![0.0; n + 2];
+            match *instruction {
+                Position(a, at) => {
+                    row[ids[a]] += 1.0;
+                    row[n] = at.x as f64;
+                    row[n + 1] = at.y as f64;
+                }
+                Relative(a, b, offset) => {
+                    row[ids[a]] += 1.0;
+                    row[ids[b]] -= 1.0;
+                    row[n] = offset.x as f64;
+                    row[n + 1] = offset.y as f64;
+                }
+                Between(a, b, c) => {
+                    row[ids[a]] += 2.0;
+                    row[ids[b]] -= 1.0;
+                    row[ids[c]] -= 1.0;
+                }
+            }
+            row
+        })
+        .collect();
 
-    todo!();
-    // find_giant_x(positions)
+    let mut rank = 0;
+    let mut target_row = None;
+    for col in 0..n {
+        let Some(pivot) = (rank..rows.len())
+            .filter(|&r| rows[r][col].abs() > EPS)
+            .max_by(|&a, &b| rows[a][col].abs().total_cmp(&rows[b][col].abs()))
+        else {
+            continue;
+        };
+        rows.swap(rank, pivot);
+
+        let scale = rows[rank][col];
+        rows[rank].iter_mut().for_each(|v| *v /= scale);
+
+        let pivot_row = std::mem::take(&mut rows[rank]);
+        for (r, row) in rows.iter_mut().enumerate() {
+            let factor = if r == rank { 0.0 } else { row[col] };
+            if factor.abs() > EPS {
+                row.iter_mut()
+                    .zip(&pivot_row)
+                    .for_each(|(v, p)| *v -= factor * p);
+                row[col] = 0.0;
+            }
+        }
+        rows[rank] = pivot_row;
+
+        if col == target {
+            target_row = Some(rank);
+        }
+        rank += 1;
+    }
+
+    let row = &rows[target_row?];
+
+    Some(Coord {
+        x: row[n].round() as i32,
+        y: row[n + 1].round() as i32,
+    })
 }
 
 #[cfg(test)]
@@ -173,4 +239,3 @@ mod tests {
         assert_eq!(result.as_deref(), None);
     }
 }
-
