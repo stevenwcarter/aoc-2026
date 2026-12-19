@@ -1,5 +1,7 @@
 use std::str::Lines;
 
+use atoi_simd::parse_pos;
+
 advent_of_code::solution!(8);
 
 pub struct PasswordDefinition {
@@ -9,11 +11,9 @@ pub struct PasswordDefinition {
 }
 
 fn get_value<'a>(iter: &'a mut Lines<'_>) -> &'a str {
-    iter.next()
-        .expect("missing line")
-        .split_once(": ")
-        .expect("missing separator")
-        .1
+    let next = unsafe { iter.next().unwrap_unchecked() };
+    let position = unsafe { memchr::memchr(b':', next.as_bytes()).unwrap_unchecked() };
+    &next[position + 2..]
 }
 
 fn find_step(offset: usize) -> (usize, usize) {
@@ -26,8 +26,10 @@ impl PasswordDefinition {
     pub fn parse(input: &str) -> Self {
         let mut iter = input.trim_end().lines();
         let seed = get_value(&mut iter).chars().collect();
-        let password_start = str::parse::<usize>(get_value(&mut iter)).expect("could not parse");
-        let length = str::parse::<usize>(get_value(&mut iter)).expect("could not parse");
+        let password_start =
+            parse_pos::<usize, false>(get_value(&mut iter).as_bytes()).expect("could not parse");
+        let length =
+            parse_pos::<usize, false>(get_value(&mut iter).as_bytes()).expect("could not parse");
 
         Self {
             input: seed,
@@ -56,11 +58,10 @@ pub fn part_one(input: &str) -> Option<String> {
     let generator = PasswordDefinition::parse(input);
 
     let start = generator.password_start - 1;
-    let password: String = (start..start + generator.length)
+    (start..start + generator.length)
         .map(|i| generator.get_index(i))
-        .collect();
-
-    Some(password)
+        .collect::<String>()
+        .into()
 }
 
 pub fn part_two(input: &str) -> Option<String> {
@@ -69,11 +70,10 @@ pub fn part_two(input: &str) -> Option<String> {
 
     // problem start is 1-based; get_index is 0-based.
     let start = generator.password_start - 1;
-    let password: String = (start..start + generator.length)
+    (start..start + generator.length)
         .map(|i| generator.get_index(i))
-        .collect();
-
-    Some(password)
+        .collect::<String>()
+        .into()
 }
 
 #[cfg(test)]
